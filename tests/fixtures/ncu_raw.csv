@@ -1,0 +1,4 @@
+==PROF== Connected
+"ID","Kernel Name","Device","gpu__time_duration.sum","dram__bytes_read.sum","dram__bytes_write.sum","sm__warps_active.avg.pct_of_peak_sustained_active","dram__throughput.avg.pct_of_peak_sustained_elapsed"
+"","","","nsecond","byte","byte","%","%"
+"1","dot<float, 8>","0","20,000","100,000","20,000","52","85"

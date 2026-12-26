@@ -1,0 +1,3 @@
+Device_id,Op Name,OP Type,Task Type,Task Duration(us),aic_mte2_ratio,aic_mac_ratio,cube_utilization(%),memory_bound
+0,MatrixProduct,MatMul,AI_CORE,18.5,0.74,0.24,31,3.08
+0,Ignore,Other,AI_CPU,256,0,0,0,0

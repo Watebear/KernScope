@@ -1,0 +1,2 @@
+KernelName,Calls,TotalDurationNs,AverageNs
+vecAdd,4,40000,10000

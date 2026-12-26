@@ -1,0 +1,9 @@
+model=MTT S5000 mp=56 warp=32 max_threads_mp=3072 reps=21 trace=0
+verified transpose_naive elements=16777216
+verified transpose_tiled elements=16777216
+verified vector_triad elements=16777216
+verified stencil_5point elements=16760836
+verified stream_copy elements=16777216
+verified grid_axpy elements=16777216
+verified grid_axpy elements=16777216
+verified grid_axpy elements=16777216

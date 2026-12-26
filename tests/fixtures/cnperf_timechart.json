@@ -1,0 +1,1 @@
+{"traceEvents":[{"ph":"X","cat":"MLU Kernel","name":"BANG_add","dur":13,"ts":5,"args":{"device":0}},{"ph":"X","cat":"Memcpy","name":"H2D","ts":0,"dur":4}]}

@@ -1,0 +1,154 @@
+{
+  "activity_records": 591,
+  "independent_samples": 441,
+  "profiles": {
+    "mupti-base": {
+      "grid_axpy": {
+        "calls": 63,
+        "mean_us": 551.8876984126985,
+        "median_us": 551.4,
+        "p95_us": 558.52,
+        "effective_gbs": 364.7963029055399
+      },
+      "matrix_transpose": {
+        "calls": 63,
+        "mean_us": 264.21596825396824,
+        "median_us": 265.2,
+        "p95_us": 272.0,
+        "effective_gbs": 507.9849219067182
+      },
+      "stencil_5point": {
+        "calls": 63,
+        "mean_us": 146.07557142857144,
+        "median_us": 145.84,
+        "p95_us": 149.76,
+        "effective_gbs": 2753.780526518074
+      },
+      "stream_copy": {
+        "calls": 63,
+        "mean_us": 111.16953968253968,
+        "median_us": 111.64,
+        "p95_us": 113.2,
+        "effective_gbs": 1207.32467169764
+      },
+      "vector_triad": {
+        "calls": 63,
+        "mean_us": 156.83942857142858,
+        "median_us": 156.36,
+        "p95_us": 159.32,
+        "effective_gbs": 1283.6478290808798
+      }
+    },
+    "mupti-tuned": {
+      "grid_axpy": {
+        "calls": 63,
+        "mean_us": 157.9333492063492,
+        "median_us": 157.92,
+        "p95_us": 159.44,
+        "effective_gbs": 1274.7566806612515
+      },
+      "matrix_transpose": {
+        "calls": 63,
+        "mean_us": 140.6159523809524,
+        "median_us": 140.56,
+        "p95_us": 145.8,
+        "effective_gbs": 954.4985880149749
+      },
+      "stencil_5point": {
+        "calls": 63,
+        "mean_us": 146.07557142857144,
+        "median_us": 145.84,
+        "p95_us": 149.76,
+        "effective_gbs": 2753.780526518074
+      },
+      "stream_copy": {
+        "calls": 63,
+        "mean_us": 111.16953968253968,
+        "median_us": 111.64,
+        "p95_us": 113.2,
+        "effective_gbs": 1207.32467169764
+      },
+      "vector_triad": {
+        "calls": 63,
+        "mean_us": 156.83942857142858,
+        "median_us": 156.36,
+        "p95_us": 159.32,
+        "effective_gbs": 1283.6478290808798
+      }
+    },
+    "event-base": {
+      "grid_axpy": {
+        "calls": 63,
+        "mean_us": 561.5771403015873,
+        "median_us": 561.919987,
+        "p95_us": 564.239979,
+        "effective_gbs": 358.5021140495148
+      },
+      "matrix_transpose": {
+        "calls": 63,
+        "mean_us": 273.0780962857143,
+        "median_us": 272.679985,
+        "p95_us": 281.960011,
+        "effective_gbs": 491.4994275468054
+      },
+      "stencil_5point": {
+        "calls": 63,
+        "mean_us": 155.9638085714286,
+        "median_us": 155.919999,
+        "p95_us": 157.639995,
+        "effective_gbs": 2579.18851613432
+      },
+      "stream_copy": {
+        "calls": 63,
+        "mean_us": 120.4101587936508,
+        "median_us": 120.800003,
+        "p95_us": 123.399995,
+        "effective_gbs": 1114.6711319433728
+      },
+      "vector_triad": {
+        "calls": 63,
+        "mean_us": 166.71492246031747,
+        "median_us": 166.960001,
+        "p95_us": 169.840008,
+        "effective_gbs": 1207.6099069531165
+      }
+    },
+    "event-tuned": {
+      "grid_axpy": {
+        "calls": 63,
+        "mean_us": 167.6857156825397,
+        "median_us": 168.32,
+        "p95_us": 170.080006,
+        "effective_gbs": 1200.6186166813918
+      },
+      "matrix_transpose": {
+        "calls": 63,
+        "mean_us": 150.39809614285716,
+        "median_us": 150.320008,
+        "p95_us": 156.640008,
+        "effective_gbs": 892.4164031472309
+      },
+      "stencil_5point": {
+        "calls": 63,
+        "mean_us": 155.9638085714286,
+        "median_us": 155.919999,
+        "p95_us": 157.639995,
+        "effective_gbs": 2579.18851613432
+      },
+      "stream_copy": {
+        "calls": 63,
+        "mean_us": 120.4101587936508,
+        "median_us": 120.800003,
+        "p95_us": 123.399995,
+        "effective_gbs": 1114.6711319433728
+      },
+      "vector_triad": {
+        "calls": 63,
+        "mean_us": 166.71492246031747,
+        "median_us": 166.960001,
+        "p95_us": 169.840008,
+        "effective_gbs": 1207.6099069531165
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+ID,Kernel Name,Device,Section Name,Metric Name,Metric Unit,Metric Value
+1,mma,0,Speed Of Light,Duration,us,20
+1,mma,0,Memory,L1 Hit Rate,%,47.5
+1,mma,0,Compute,Compute (MP) Throughput,%,86
+1,mma,0,Launch,Achieved Occupancy,%,72
+2,mma,0,Speed Of Light,Duration,us,60
+2,mma,0,Memory,L1 Hit Rate,%,60.5
+2,mma,0,Compute,Compute (MP) Throughput,%,82
+2,mma,0,Launch,Achieved Occupancy,%,71

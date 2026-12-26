@@ -1,0 +1,1 @@
+{"traceEvents":[{"ph":"X","cat":"MACA_KERNEL","pid":1,"name":"reduce","ts":0,"dur":24,"args":{"device":0}},{"ph":"X","cat":"maca_runtime","pid":1,"name":"launch","ts":0,"dur":300}]}

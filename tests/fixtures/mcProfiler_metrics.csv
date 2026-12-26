@@ -1,0 +1,2 @@
+kernel,l2_pct,occupancy_pct,mem_pct,issue_pct,eligible_warps
+reduce,42,32,78,18,0.7

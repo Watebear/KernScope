@@ -1,0 +1,2 @@
+KernelName,wave_size,arch_vgpr,workgroup_size,sgpr,lds_bytes,lds_bank_conflict
+vecAdd,64,8,256,16,4096,12
