@@ -16,3 +16,5 @@ node_modules/
 /cpu-report/
 /test-report/
 /roofline-test/
+/results/
+/report/

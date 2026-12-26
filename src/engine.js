@@ -1,7 +1,6 @@
-/* KernScope: shared local browser / Node.js analysis core. All internal durations
+/* KernScope: kernel analysis core. All internal durations
    are microseconds. Counter values are per call unless otherwise documented. */
 'use strict';
-const KS = (() => {
 const vendors = {ascend:'华为昇腾',metax:'沐曦',cambricon:'寒武纪',hygon:'海光',mthreads:'摩尔线程',nvidia:'NVIDIA',cpu:'CPU',generic:'通用'};
 const fields = {
   read_bytes:['DRAM 读取','B','dram__bytes_read.sum','dram read bytes','HBM Read Bytes','readbytesdram'],
@@ -319,6 +318,8 @@ function analyze(rows) {
       m.speedup=m.serial_us/g.avg;
       m.parallel_pct??=100*m.speedup/m.workers;
     }
+    const model = roof(m);
+    if (model) g.roofline = model;
     g.findings=diagnose(g);
     delete g.data;
   }
@@ -345,15 +346,30 @@ function markdown(p,title) {
     '累计 '+fmt(p.us/1000)+' ms，'+p.list.length+' 个内核，'+p.calls+' 次调用。占比分母为内核累计耗时，包含并发重叠。',
     '','|内核|平台 / 设备|次数|累计 ms|占比|平均 µs|诊断|','|---|---|---:|---:|---:|---:|---|'];
   for(const g of p.list)text.push('|'+[escape(g.name),vendors[g.vendor]+' / '+escape(g.device),g.calls,fmt(g.us/1000,4),fmt(g.share)+'%',fmt(g.avg,3),g.findings[0].title].join('|')+'|');
+  if (p.comparison) {
+    text.push('', '## 对比 · ' + escape(p.comparisonFile), '');
+    if (!p.comparison.length) text.push('两组数据中没有可唯一匹配的同名内核。');
+    else {
+      text.push('|内核|基线均值 µs|对照均值 µs|耗时变化|加速比|', '|---|---:|---:|---:|---:|');
+      for (const r of p.comparison) {
+        text.push([ '', escape(r.kernel), fmt(r.base_us, 3), fmt(r.other_us, 3),
+          fmt(r.change_pct) + '%', fmt(r.speedup) + '×', '' ].join('|'));
+      }
+    }
+  }
   for(const g of p.list){
     text.push('','## '+escape(g.name)+' · '+escape(g.device),'');
     if(g.source)text.push('位置 '+escape(g.source),'');
+    if (finite(g.p95)) text.push('P95 ' + fmt(g.p95, 3) + ' µs，变异系数 ' + fmt(g.cv * 100) + '%。', '');
+    if (g.roofline) {
+      const {limit, pct, side} = g.roofline;
+      text.push('Roofline 上限 ' + fmt(limit) + ' GFLOP/s，实测达到上限的 ' + fmt(pct) + '%（' +
+        (pct > 100 ? '请核对峰值和流量' : side) + '）。', '');
+    }
     for(const f of g.findings)text.push('- **'+f.title+'**　'+f.why+' '+f.advice);
     text.push('',Object.entries(g.m).map(([k,v])=>labels[k][0]+' '+fmt(v,3)+' '+labels[k][1]).join(' · '));
     if(g.incomplete.length)text.push('部分调用缺失，已排除 '+g.incomplete.join(', '));
   }
   return text.concat(['','诊断为启发式线索，需复测。有效带宽来自算法逻辑字节，显存带宽来自物理流量或显式带宽数据。占用率与并行效率分别统计。']).join('\n');
 }
-return {parse,parseCSV,analyze,attach,compare,roof,fmt,fields,labels,vendors,markdown,platform};
-})();
-if(typeof module!=='undefined'&&module.exports)module.exports=KS;
+module.exports = {parse,parseCSV,analyze,attach,compare,roof,fmt,fields,labels,vendors,markdown,platform};

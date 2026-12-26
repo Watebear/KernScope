@@ -40,7 +40,35 @@ class TestRecords(unittest.TestCase):
             data = json.loads((d / "analysis.json").read_text())
             self.assertEqual(data["calls"],2)
             self.assertEqual(len(data["list"]),2)
-            self.assertTrue((d / "report.html").is_file())
+            self.assertEqual({p.name for p in d.iterdir()},
+                             {"analysis.md", "analysis.json", "records.json"})
+            self.assertIn("device_time", (d / "analysis.md").read_text())
+            self.assertEqual(len(json.loads((d / "records.json").read_text())), 2)
+
+    def test_cli_comparison(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "results"
+            args = ["node", "cli.js", "s5000/profiles/mupti-base.csv",
+                    "--vs", "s5000/profiles/mupti-tuned.csv"]
+            direct = subprocess.run(args, capture_output=True, check=True, text=True)
+            exported = subprocess.run(args + ["--out", str(out)], capture_output=True,
+                                      check=True, text=True)
+            self.assertEqual(direct.stdout, exported.stdout)
+            md = (out / "analysis.md").read_text()
+            for ratio in ("3.49×", "1.88×"):
+                self.assertIn(ratio, direct.stdout)
+                self.assertIn(ratio, md)
+            results = json.loads((out / "analysis.json").read_text())
+            self.assertEqual(len(results["comparison"]), 5)
+
+    def test_cli_roofline(self):
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "results"
+            subprocess.run(["node", "cli.js", "tests/fixtures/roofline.csv",
+                            "--out", str(out)], check=True, capture_output=True)
+            self.assertIn("Roofline", (out / "analysis.md").read_text())
+            results = json.loads((out / "analysis.json").read_text())
+            self.assertEqual(results["list"][0]["roofline"]["limit"], 100)
 
     def test_dispatch(self):
         for mode, app in [("ascend","msprof"),("metax","mcTracer"),("cambricon","cnperf-cli"),

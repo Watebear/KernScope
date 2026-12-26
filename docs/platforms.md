@@ -1,6 +1,12 @@
 # 平台接入与实机验收
 
-表中内容是已实现的解析范围。厂商命令参数可能随 SDK 版本变化。采集器不在安装包中，S5000 的 MUPTI 路径已完成实机验证，其他适配仍需在目标机器上核实。提供通用 CSV、JSON 和显式字段映射作为兼容路径。
+在已安装厂商 SDK 的计算节点上，用 Python 3.9+ 运行 `collect.py`。下面的命令先打印采集命令，去掉 `--dry-run` 才会启动程序。
+
+```bash
+python3 collect.py nvidia --dry-run --out capture -- /path/to/app
+```
+
+平台参数可选 `ascend`、`metax`、`cambricon`、`hygon`、`hygon-pmc`、`mthreads` 和 `nvidia`。脚本会切换到新建的输出目录，请使用绝对路径传入程序和数据文件。`mthreads` 调用 MCU，S5000 实测用的 MUPTI 采集脚本见下表。
 
 | 平台 | 数据入口 | 实现范围及边界 |
 |---|---|---|
@@ -15,8 +21,8 @@
 ## 版本不匹配时
 
 1. 导出 UTF-8 文本。CSV 的每条记录应有稳定的内核名称，多个输入形状可将形状加入名称。时间线以设备活动为准。部分 Trace 的 pid 代表进程而非设备，请在有需要时显式提供设备编号。
-2. 在导入框指定硬件平台。Trace 默认按类别中的 kernel、AI_CORE 等标记筛选 X 事件，支持手填一个精确的 cat 值。不会配对异步 B/E 事件。SDK 导出缺少类别时，先转换为记录数组。
-3. 在“字段映射”填写原始列名到统一字段的 JSON 字典。映射只改列名，不改变值。物理字段应确保语义一致。示例见下方。CLI 可将同一字典保存为 map.json 并使用 `--map map.json`。
+2. 用 `--platform` 指定硬件平台。Trace 默认按 kernel、AI_CORE 等标记筛选 X 事件。`--category` 可以指定精确的 `cat` 值。不会配对异步 B/E 事件。SDK 导出缺少类别时，先转换为记录数组。
+3. 将下面的列名映射保存为 `map.json`，执行 `node cli.js run.csv --map map.json`。映射只改列名，原始单位需与目标字段一致。
 4. 用高耗时内核复查厂商 GUI 或原生摘要中的名称、调用数和总时长。核对设备 ID 与 rank，检查是否混入主机 API、Memcpy 或初始化调用。只有时间时无法凭空得出硬件瓶颈。
 
 ```json
