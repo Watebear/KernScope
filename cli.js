@@ -7,10 +7,11 @@ const K = require('./src/engine.js');
 
 function help() {
   console.log(`KernScope (Node.js 18+)
-node cli.js FILE [--platform auto|ascend|metax|cambricon|hygon|mthreads|nvidia|cpu]
+node cli.js FILE [--platform auto|ascend|metax|mlu|cambricon|hygon|mthreads|nvidia|cpu]
     [--unit ns|us|ms|s] [--map mapping.json] [--category kernel]
     [--counters file.csv] [--vs another.csv] [--out DIRECTORY] [--top 20]
 
+MLU         传入 collect.py mlu 的输出目录、cnperf.json、mlu.csv 或 KernelStatistics.csv
 --top       终端显示的内核数，默认 20
 --vs        按内核名比较两组数据的单次平均耗时
 --counters  用独立的计数器表补全基线指标
@@ -25,7 +26,7 @@ function parseOptions(args) {
     if (!flags.includes(key) || i + 1 === args.length) throw Error('未知参数或缺失取值 ' + key);
     options[key.slice(2)] = args[i + 1];
   }
-  if (options.platform && options.platform !== 'auto' && !Object.hasOwn(K.vendors, options.platform)) {
+  if (options.platform && !['auto', 'mlu'].includes(options.platform) && !Object.hasOwn(K.vendors, options.platform)) {
     throw Error('无效平台');
   }
   options.top = Number(options.top ?? 20);
@@ -35,6 +36,15 @@ function parseOptions(args) {
 
 function read(file) {
   return fs.readFileSync(file, 'utf8');
+}
+
+function profilePath(name) {
+  if (!fs.statSync(name).isDirectory()) return name;
+  for (const file of ['mlu.csv', 'cnperf.json']) {
+    const candidate = path.join(name, file);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  throw Error('MLU 采集目录中找不到 mlu.csv 或 cnperf.json。');
 }
 
 function displayName(name) {
@@ -49,9 +59,17 @@ function printSummary(result, top) {
   }
   console.log('share %   total ms    calls   mean us    platform  kernel');
   for (const g of list.slice(0, top)) {
+    const device = g.vendor === 'cambricon' ? 'mlu:' + displayName(g.device) : g.vendor;
     console.log([K.fmt(g.share).padStart(7), K.fmt(g.us / 1000, 4).padStart(10),
-      String(g.calls).padStart(8), K.fmt(g.avg, 3).padStart(10), g.vendor.padStart(10),
+      String(g.calls).padStart(8), K.fmt(g.avg, 3).padStart(10), device.padStart(10),
       displayName(g.name), '·', g.findings[0].title].join(' '));
+    if (g.vendor === 'cambricon') {
+      const summary = ['mlu_tasks', 'mlu_cluster_gbs', 'mlu_cluster_balance_pct',
+        'mlu_alu_balance_pct', 'mlu_lt_balance_pct', 'mlu_llc_hit_pct']
+        .filter(k => Number.isFinite(g.m[k]))
+        .map(k => K.labels[k][0] + ' ' + K.fmt(g.m[k], k === 'mlu_tasks' ? 0 : 2) + K.labels[k][1]);
+      if (summary.length) console.log('  ' + summary.join(' · '));
+    }
   }
   if (!comparison) return;
   if (!comparison.length) return console.log('两组数据中没有可唯一匹配的同名内核。');
@@ -59,6 +77,9 @@ function printSummary(result, top) {
   for (const r of comparison.slice(0, top)) {
     console.log(K.fmt(r.base_us).padStart(10), K.fmt(r.other_us).padStart(10),
       (K.fmt(r.speedup) + '×').padStart(9), displayName(r.kernel));
+    if (r.task_scaling_pct !== undefined) {
+      console.log('  同工作量下的任务扩展效率 ' + K.fmt(r.task_scaling_pct) + '%');
+    }
   }
 }
 
@@ -81,10 +102,13 @@ function main(args) {
   const [file, ...flags] = args;
   const opts = parseOptions(flags);
   const map = opts.map ? JSON.parse(read(opts.map)) : {};
-  const load = (name, extra = {}) => K.parse(read(name), {
-    filename: path.basename(name), platform: opts.platform, unit: opts.unit,
-    category: opts.category, map, ...extra
-  });
+  const load = (name, extra = {}) => {
+    const input = profilePath(name);
+    return K.parse(read(input), {
+      filename: path.basename(input), platform: opts.platform, unit: opts.unit,
+      category: opts.category, map, ...extra
+    });
+  };
 
   const base = load(file);
   let title = path.basename(file);
@@ -101,7 +125,7 @@ function main(args) {
     result.comparisonFile = path.basename(opts.vs);
     result.comparison = K.compare(result, K.analyze(other.rows)).map(r => ({
       kernel: r.name, base_us: r.left.avg, other_us: r.right.avg,
-      speedup: r.speedup, change_pct: r.delta
+      speedup: r.speedup, change_pct: r.delta, task_scaling_pct: r.task_scaling_pct
     }));
   }
   printSummary(result, opts.top);

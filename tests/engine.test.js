@@ -120,3 +120,49 @@ test('S5000 实测：诊断命中两处改动，使用独立 Event 结果复核'
     assert.equal(comparisons.filter(c=>c.speedup===1).length,3);
   }
 });
+test('MLU timechart 按设备和启动维度分组，跳过提交和拷贝事件',()=>{
+ const launch={pid:'MLU2 task[Async]',cat:'kernel',ph:'X',name:'dot',dur:2,
+   args:{dimx:4,dimy:8,dimz:1,visible_cluster:'8/8 (0xff)'}};
+ const events=[launch,{...launch,pid:'MLU0 task[Async]'},{...launch,args:{...launch.args,dimy:1}},
+   {...launch,ph:'f'},{...launch,cat:'runtime'},{...launch,cat:'memcpy'}];
+ const parsed=K.parse(JSON.stringify({traceEvents:events}));
+ const stats=K.analyze(parsed.rows);
+ assert.equal(stats.calls,3);
+ assert.deepEqual(stats.list.map(g=>[g.vendor,g.device,g.m.mlu_tasks]),
+   [['cambricon','2',32],['cambricon','0',32],['cambricon','2',4]]);
+ assert.equal(stats.list[0].m.mlu_visible_clusters,8);
+ assert.throws(()=>K.attach([parsed.rows[0]],[parsed.rows[2]]),/维度/);
+ assert.equal(K.compare(stats,stats).length,0);
+});
+test('MLU 原生 KernelStatistics 总时间为纳秒，汇总行不重复统计',()=>{
+ const csv='Ratio(%),Total,StdDev,Avg,Min,Max,Pct90,Occurrence,Name\n100,5000,0,2500,2500,2500,2500,2,"a<b,c>"\n100.00 %,5000,N/A,N/A,N/A,N/A,N/A,2,[total]';
+ const stats=K.analyze(K.parse(csv,{filename:'KernelStatistics.csv'}).rows);
+ assert.equal(stats.calls,2);assert.equal(stats.us,5);
+ assert.equal(stats.list[0].avg,2.5);assert.equal(stats.list[0].vendor,'cambricon');
+ assert.equal(stats.list[0].p95,undefined);
+});
+test('MLU LLC 以请求量加权，缺失或零次访问不计算命中率',()=>{
+ const header='kernel,duration_us,mlu_llc_hits,mlu_llc_misses\n';
+ const parse=rows=>K.analyze(K.parse(header+rows,{platform:'mlu'}).rows).list[0];
+ const g=parse('a,1,10,0\na,1,0,90');
+ assert.equal(g.m.mlu_llc_hit_pct,10);
+ assert.ok(g.findings.some(f=>f.title.includes('LLC')));
+ assert.equal(parse('a,1,0,0').m.mlu_llc_hit_pct,undefined);
+ assert.equal(parse('a,1,1,2\na,2,0,').m.mlu_llc_hit_pct,undefined);
+});
+test('MLU590 实测：任务扩展和 PMU 使用独立采集',()=>{
+ const profile=name=>K.analyze(input('../../mlu/profiles/'+name).rows);
+ const a=profile('tasks-4.json'), b=profile('tasks-32.json');
+ const [comparison]=K.compare(a,b);
+ assert.equal(a.calls,10);assert.equal(b.calls,10);
+ assert.equal(comparison.speedup.toFixed(2),'6.19');
+ assert.equal(comparison.task_scaling_pct.toFixed(2),'77.32');
+ assert.equal(a.list[0].m.mlu_alu_cycles,undefined);
+ const baseline=profile('pmu-4.csv').list[0], tuned=profile('pmu-32.csv').list[0];
+ assert.equal(baseline.m.mlu_cluster_balance_pct,12.5);
+ assert.equal(baseline.findings[0].kind,'parallel');
+ assert.equal(tuned.m.mlu_cluster_gbs.toFixed(2),'970.28');
+ assert.equal(tuned.m.mlu_cluster_balance_pct,100);
+ assert.equal(tuned.m.mlu_alu_balance_pct.toFixed(3),'99.999');
+ assert.equal(tuned.m.physical_gbs,undefined);
+});

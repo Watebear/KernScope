@@ -1,8 +1,10 @@
 /* KernScope: kernel analysis core. All internal durations
    are microseconds. Counter values are per call unless otherwise documented. */
 'use strict';
-const vendors = {ascend:'华为昇腾',metax:'沐曦',cambricon:'寒武纪',hygon:'海光',mthreads:'摩尔线程',nvidia:'NVIDIA',cpu:'CPU',generic:'通用'};
+const mlu = require('./mlu.js');
+const vendors = {ascend:'华为昇腾',metax:'沐曦',cambricon:'寒武纪 MLU',hygon:'海光',mthreads:'摩尔线程',nvidia:'NVIDIA',cpu:'CPU',generic:'通用'};
 const fields = {
+  ...mlu.fields,
   read_bytes:['DRAM 读取','B','dram__bytes_read.sum','dram read bytes','HBM Read Bytes','readbytesdram'],
   write_bytes:['DRAM 写入','B','dram__bytes_write.sum','dram write bytes','HBM Write Bytes','writebytesdram'],
   dram_bytes:['显存总流量','B','dram__bytes.sum','HBM bytes'],
@@ -45,7 +47,7 @@ const fields = {
   shared_bytes:['每组共享内存','B','lds_bytes','lds_size_bytes','launch__shared_mem_per_block.sum'],
   peak_gbs:['显存带宽上限','GB/s'],peak_gflops:['算力上限','GFLOP/s']
 };
-const labels={...fields,grid_fill_pct:['网格规模 / 并发容量（封顶）','%'],block_speedup:['相对单块加速比','×'],block_scaling_pct:['线程块扩展效率','%'],physical_gbs:['显存带宽','GB/s'],effective_gbs:['有效带宽','GB/s'],gflops:['计算性能','GFLOP/s'],intensity:['算术强度','FLOP/B'],speedup:['并行加速比','×'],logical_bytes:['算法总流量','B']};
+const labels={...fields,...mlu.labels,grid_fill_pct:['网格规模 / 并发容量（封顶）','%'],block_speedup:['相对单块加速比','×'],block_scaling_pct:['线程块扩展效率','%'],physical_gbs:['显存带宽','GB/s'],effective_gbs:['有效带宽','GB/s'],gflops:['计算性能','GFLOP/s'],intensity:['算术强度','FLOP/B'],speedup:['并行加速比','×'],logical_bytes:['算法总流量','B']};
 const finite=Number.isFinite, has=(x,k)=>Object.prototype.hasOwnProperty.call(x,k);
 const norm=s=>String(s??'').trim().toLowerCase().replace(/[μµ]/g,'u').replace(/%/g,'pct').replace(/[^a-z0-9\u4e00-\u9fff]/g,'');
 const aliases = new Map();
@@ -100,6 +102,8 @@ function table(s,opt,info) {
   const start=data.findIndex(r=>r.length>=2&&r.some(k=>names.includes(norm(k))||keys.includes(norm(k))));
   if(start<0)throw Error('未识别表头。请导出带内核名与耗时单位的 CSV，或使用字段映射。');
   let headers=data[start].map((k,i)=>k||'empty'+i);
+  const cnperfStats = (opt.filename === 'KernelStatistics.csv' || platform(opt.platform) === 'cambricon') &&
+    ['Ratio(%)','Total','Avg','Occurrence','Name'].every(h=>headers.includes(h));
   const units=new Map();
   let i=start+1;
   const u=data[i]||[];
@@ -114,6 +118,11 @@ function table(s,opt,info) {
     if(r.length===1||/^==|^\[.*\]$/.test(r[0])||r.every((v,j)=>v===headers[j]))continue;
     if(r.length!==headers.length){info.skipped++;continue;}
     const obj=Object.fromEntries(headers.map((k,i)=>[k,r[i]]));
+    if(cnperfStats){
+      if(obj.Name==='[total]')continue;
+      rows.push([{platform:'cambricon',kernel:obj.Name,calls:obj.Occurrence,total_time_ns:obj.Total},units]);
+      continue;
+    }
     if(!long){rows.push([obj,units]);continue;}
     const m=asMap(obj),metric=at(m,'metricname'),name=at(m,...names);
     if(!metric||!name)continue;
@@ -138,7 +147,8 @@ function jsonRows(obj,opt,info) {
       const isKernel=opt.category?cat===opt.category:
         /kernel|ai_core|ai_vector_core|mix_aic|aicore/i.test(label)||Boolean(a['Kernel Name']||a['kernel_name']);
       if(!isKernel||/memcpy|memset|runtime|driver|launchkernel|cuda_api|cpu_op/i.test(label)){info.ignored++;continue;}
-      out.push([{...a,kernel:a['Kernel Name']||a.kernel_name||ev.name,duration_us:ev.dur,device:a.device??a['Device Id']??a['device_id']??ev.pid},new Map()]);
+      out.push([{...a,kernel:a['Kernel Name']||a.kernel_name||ev.name,duration_us:ev.dur,
+        device:a.device??a['Device Id']??a['device_id']??ev.pid,...mlu.traceFields(ev)},new Map()]);
     }
     return out;
   }
@@ -157,7 +167,7 @@ function parse(text,opt={}) {
     pairs=jsonRows(obj,opt,info);
   } else pairs=table(source,opt,info);
   const rows=[], map=Object.entries(opt.map||{}).map(([from,to])=>[norm(from),norm(to)]);
-  const chosen=opt.platform&&opt.platform!=='auto'?opt.platform:null;
+  const chosen=opt.platform==='mlu'?'cambricon':opt.platform&&opt.platform!=='auto'?opt.platform:null;
   const auto=platform(opt.filename);
   for(const [raw,units] of pairs){
     const m=asMap(raw);
@@ -219,7 +229,7 @@ function parse(text,opt={}) {
 // or architectures by accident. Never replace measured time with replay time.
 function attach(base,side){
   let left=new Map(),right=new Map(),applied=0;
-  for(const r of base) {if(!left.has(r.name))left.set(r.name,new Set());left.get(r.name).add(r.vendor+'|'+r.device);}
+  for(const r of base) {if(!left.has(r.name))left.set(r.name,new Set());left.get(r.name).add(groupKey(r));}
   for(const r of side){
     if(right.has(r.name))throw Error('补充表需要每个内核名唯一。请先按设备、输入和调用聚合。');
     right.set(r.name,r);
@@ -227,6 +237,8 @@ function attach(base,side){
   const rows=base.map(r=>{
     const aux=right.get(r.name);
     if(!aux)return r;
+    if(r.vendor==='cambricon'&&mlu.geometry.some(k=>finite(r.metrics[k])&&finite(aux.metrics[k])&&r.metrics[k]!==aux.metrics[k]))
+      throw Error('MLU 启动维度或可见 Cluster 数不一致。');
     if(left.get(r.name).size>1|| (aux.vendor!=='generic'&&r.vendor!=='generic'&&aux.vendor!==r.vendor)
        ||(aux.deviceKnown&&r.deviceKnown&&aux.device!==r.device))throw Error('平台或设备不一致。请先分开导入。');
     applied++;return {...r,metrics:{...aux.metrics,...r.metrics}};
@@ -239,6 +251,7 @@ const fmt=(x,d=2)=>finite(x)?x.toLocaleString('en-US',{maximumFractionDigits:d,m
 function diagnose(g){
   const m=g.m,items=[];
   const add=(kind,title,why,advice)=>items.push({kind,title,why,advice});
+  if(g.vendor==='cambricon')mlu.diagnose(m,add,fmt);
   if(m.grid_fill_pct<50)add('parallel','网格并行度不足','本次仅启动 '+fmt(m.grid_blocks,0)+' 个线程块。按 '+fmt(m.mp_count,0)+' 个 MP、每个最多 '+fmt(m.resident_blocks_limit,0)+' 个驻留块估算，网格仅覆盖并发容量的 '+fmt(m.grid_fill_pct,1)+'%。','在工作量不变且支持网格跨步循环时，增加独立线程块到 '+fmt(m.mp_count*m.resident_blocks_limit,0)+' 个并复测。该比例是静态上限估算。');
   if(m.stride_bytes>=128)add('memory','大步长访存','访问步长为 '+fmt(m.stride_bytes,0)+' B，跨行读写可能降低缓存行利用率。','按连续维度分配相邻线程，尝试 16×16 或 32×32 分块。对照有效带宽、缓存命中率与耗时。');
   if(m.mem_pct>=75)add('memory','显存带宽压力','显存带宽利用率 '+fmt(m.mem_pct,1)+'%。','优先减少读写总量，尝试分块复用、算子融合或消除临时数组。复测每次调用的实际读写字节。');
@@ -266,11 +279,16 @@ function roof(m,peakB=m.peak_gbs,peakF=m.peak_gflops){
   const limit=Math.min(peakF,m.intensity*peakB);
   return {limit,pct:m.gflops/limit*100,ridge:peakF/peakB,side:m.intensity<peakF/peakB?'带宽侧':'计算侧'};
 }
+function groupKey(row) {
+  const parts=[row.vendor,row.device,row.name];
+  if(row.vendor==='cambricon')parts.push(...mlu.geometry.map(k=>row.metrics[k]));
+  return JSON.stringify(parts);
+}
 function analyze(rows) {
   if(!rows.length)throw Error('无可分析记录。');
   const groups=new Map();
   for (const x of rows){
-    const key=JSON.stringify([x.vendor,x.device,x.name]);
+    const key=groupKey(x);
     if(!groups.has(key))groups.set(key,{key,name:x.name,vendor:x.vendor,device:x.device,source:x.source,data:[],us:0,calls:0});
     const g=groups.get(key);
     g.data.push(x);g.us+=x.calls*x.us;g.calls+=x.calls;
@@ -293,10 +311,12 @@ function analyze(rows) {
       const valid=data.filter(x=>finite(x.metrics[k]));
       if(!valid.length)continue;
       if(valid.length!==data.length){g.incomplete.push(k);continue;}
-      if((k.startsWith('peak_')||['workers','grid_blocks','mp_count','workgroup_size','resident_blocks_limit','theoretical_occupancy_pct'].includes(k))&&valid.some(x=>x.metrics[k]!==valid[0].metrics[k]))continue;
+      if(valid.every(x=>x.metrics[k]===valid[0].metrics[k])){m[k]=valid[0].metrics[k];continue;}
+      if(k.startsWith('peak_')||['workers','grid_blocks','mp_count','workgroup_size','resident_blocks_limit','theoretical_occupancy_pct'].includes(k))continue;
       const byTime=k.endsWith('_pct')||k.endsWith('_gbs')||k==='memory_bound';
       m[k]=sum(valid,x=>x.metrics[k]*x.calls*(byTime?x.us:1))/(byTime?g.us:g.calls);
     }
+    if(g.vendor==='cambricon')mlu.derive(m,g.avg);
     if(finite(m.read_bytes)&&finite(m.write_bytes))m.dram_bytes??=m.read_bytes+m.write_bytes;
     if(finite(m.logical_read_bytes)&&finite(m.logical_write_bytes))m.logical_bytes=m.logical_read_bytes+m.logical_write_bytes;
     if(finite(m.dram_bytes))m.physical_gbs=m.dram_bytes/g.avg/1000;
@@ -336,7 +356,14 @@ function compare(base,other) {
   const a=unique(base), b=unique(other), result=[];
   for(const [name,left] of a){
     let right=b.get(name);
-    if(left&&right)result.push({name,left,right,speedup:left.avg/right.avg,delta:(right.avg/left.avg-1)*100});
+    if(!left||!right)continue;
+    const row={name,left,right,speedup:left.avg/right.avg,delta:(right.avg/left.avg-1)*100};
+    if(left.vendor==='cambricon'&&right.vendor==='cambricon'&&left.device===right.device&&
+       left.m.mlu_visible_clusters>0&&left.m.mlu_visible_clusters===right.m.mlu_visible_clusters&&
+       right.m.mlu_tasks>left.m.mlu_tasks){
+      row.task_scaling_pct=100*row.speedup*left.m.mlu_tasks/right.m.mlu_tasks;
+    }
+    result.push(row);
   }
   return result;
 }
@@ -354,6 +381,9 @@ function markdown(p,title) {
       for (const r of p.comparison) {
         text.push([ '', escape(r.kernel), fmt(r.base_us, 3), fmt(r.other_us, 3),
           fmt(r.change_pct) + '%', fmt(r.speedup) + '×', '' ].join('|'));
+      }
+      for(const r of p.comparison.filter(r=>finite(r.task_scaling_pct))){
+        text.push('',escape(r.kernel)+' 的任务扩展效率为 '+fmt(r.task_scaling_pct)+'%（假设两次工作量相同）。');
       }
     }
   }

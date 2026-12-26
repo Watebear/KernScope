@@ -1,0 +1,72 @@
+// Fixed-size vector addition. Vary only the number of independent BANG tasks.
+#include <cnrt.h>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+#define CHECK(call) do {                                                   \
+  cnrtRet_t status = (call);                                               \
+  if (status != cnrtSuccess) {                                             \
+    std::fprintf(stderr, "%s: %s\n", #call, cnrtGetErrorStr(status));       \
+    return 1;                                                              \
+  }                                                                        \
+} while (0)
+
+constexpr int tile = 4096;
+constexpr int count = 1 << 24;
+static_assert(count % tile == 0, "kernel requires full tiles");
+
+__mlu_global__ void vector_add(float *x, float *y, float *z, int n) {
+  __nram__ float a[tile], b[tile], c[tile];
+  for (int i = taskId * tile; i < n; i += taskDim * tile) {
+    __memcpy(a, x + i, sizeof(a), GDRAM2NRAM);
+    __memcpy(b, y + i, sizeof(b), GDRAM2NRAM);
+    __bang_add(c, a, b, tile);
+    __memcpy(z + i, c, sizeof(c), NRAM2GDRAM);
+  }
+}
+
+int main(int argc, char **argv) {
+  CHECK(cnrtSetDevice(0));
+  int clusters, cores;
+  CHECK(cnrtDeviceGetAttribute(&clusters, cnrtAttrClusterCount, 0));
+  CHECK(cnrtDeviceGetAttribute(&cores, cnrtAttrMcorePerCluster, 0));
+  int tasks = argc == 2 ? std::atoi(argv[1]) : clusters * cores;
+  if (argc > 2 || tasks < 1 || tasks > count / tile) {
+    std::fprintf(stderr, "usage: bench [tasks from 1 to %d]\n", count / tile);
+    return 2;
+  }
+  cnrtQueue_t queue;
+  CHECK(cnrtQueueCreate(&queue));
+  std::vector<float> x(count), y(count), z(count);
+  for (int i = 0; i < count; ++i) {
+    x[i] = i % 127;
+    y[i] = i % 53;
+  }
+  float *dx, *dy, *dz;
+  const size_t bytes = count * sizeof(float);
+  CHECK(cnrtMalloc((void **)&dx, bytes));
+  CHECK(cnrtMalloc((void **)&dy, bytes));
+  CHECK(cnrtMalloc((void **)&dz, bytes));
+  CHECK(cnrtMemcpy(dx, x.data(), bytes, cnrtMemcpyHostToDev));
+  CHECK(cnrtMemcpy(dy, y.data(), bytes, cnrtMemcpyHostToDev));
+  cnrtDim3_t dim = {static_cast<unsigned>(tasks), 1, 1};
+  for (int run = 0; run < 10; ++run) {
+    vector_add<<<dim, cnrtFuncTypeBlock, queue>>>(dx, dy, dz, count);
+    CHECK(cnrtGetLastError());
+  }
+  CHECK(cnrtQueueSync(queue));
+  CHECK(cnrtMemcpy(z.data(), dz, bytes, cnrtMemcpyDevToHost));
+  CHECK(cnrtFree(dx));
+  CHECK(cnrtFree(dy));
+  CHECK(cnrtFree(dz));
+  CHECK(cnrtQueueDestroy(queue));
+  for (int i = 0; i < count; ++i) {
+    if (z[i] != x[i] + y[i]) {
+      std::fprintf(stderr, "mismatch at %d\n", i);
+      return 1;
+    }
+  }
+  std::printf("PASS: %d elements, %d tasks, %d clusters, %d cores/cluster\n",
+              count, tasks, clusters, cores);
+}

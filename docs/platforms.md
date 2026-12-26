@@ -6,13 +6,13 @@
 python3 collect.py nvidia --dry-run --out capture -- /path/to/app
 ```
 
-平台参数可选 `ascend`、`metax`、`cambricon`、`hygon`、`hygon-pmc`、`mthreads` 和 `nvidia`。脚本会切换到新建的输出目录，请使用绝对路径传入程序和数据文件。`mthreads` 调用 MCU，S5000 实测用的 MUPTI 采集脚本见下表。
+平台参数可选 `ascend`、`metax`、`mlu`（兼容 `cambricon`）、`hygon`、`hygon-pmc`、`mthreads` 和 `nvidia`。MLU 采集保留被测程序当前工作目录。其他平台会切换到新建的输出目录，请使用绝对路径传入程序和数据文件。`mthreads` 调用 MCU，S5000 实测用的 MUPTI 采集脚本见下表。
 
 | 平台 | 数据入口 | 实现范围及边界 |
 |---|---|---|
 | 华为昇腾 | msprof 的 op_summary_*.csv | 识别 Op Name、Task Duration(us)、计算/搬运流水比例、主存读写带宽、memory_bound 等。过滤标为 AI_CPU、DPU、CCU 的记录。Task Duration 包括调度开销，粒度为任务。msOpProf 单核分表和仿真数据需先按目标内核归并，不自动相加并行核时长。 |
 | 沐曦 | mcTracer 导出 JSON，mcProfiler 指标表 | 可读 Chrome Trace 兼容的设备 X 事件。其他 JSON 结构需提取活动记录。分批采集的 PMU 原始计数器目录及厂商内部字典需要先按 SDK 算出指标，再用通用表或列映射导入。 |
-| 寒武纪 | CNPerf timechart，kernel 报告 | timechart 需有名称、类别、微秒 dur 和 ph=X，类别可以显式指定。部分版本的 timechart 还需手工指定日志目录。PMU 表按内核聚合后导入，不直接解析二进制日志。 |
+| 寒武纪 MLU | CNPerf 6.7.5（MLU590 实测） | `collect.py mlu` 导出 timechart，加 `--pmu` 后自动合并 Cluster、Core、LLC 分表。也可单独导入 KernelStatistics.csv。详见 [MLU 采集与复现](../mlu/README.md)。 |
 | 海光 | hipprof 内核统计与 PMC CSV | 识别 KernelName、Calls、TotalDurationNs、工作组大小、Wave、向量/标量寄存器、LDS 冲突等。PMC 单独运行，不拿插桩时间替代原始时间。原始 PMC 如有同名多行，需按同一输入规格先做聚合。 |
 | 摩尔线程 | MUPTI + MUSA Event（实测） | 使用 s5000/run.sh 采集，详见 [实测报告](../s5000/验证报告.md)。支持设备端时间、网格、资源、逻辑有效带宽和线程块扩展效率。 |
 | 摩尔线程 | mcu --csv --page details | 读取 Kernel Name、ID、Metric Name、Metric Unit、Metric Value 形式的长表。支持内核耗时、命中率、部分吞吐与资源指标。不同芯片支持的调度指标可能不同，未识别列可映射。 |

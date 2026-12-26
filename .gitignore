@@ -18,3 +18,6 @@ node_modules/
 /roofline-test/
 /results/
 /report/
+/mlu/bench
+*.cnperf-rep
+.cnperf_lock_file

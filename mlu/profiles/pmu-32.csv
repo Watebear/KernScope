@@ -1,0 +1,11 @@
+platform,device,kernel,duration_ns,mlu_dim_x,mlu_dim_y,mlu_dim_z,mlu_visible_clusters,mlu_cluster_read_bytes,mlu_cluster_write_bytes,mlu_cluster_balance_pct,mlu_alu_cycles,mlu_alu_balance_pct,mlu_lt_cycles,mlu_lt_balance_pct,mlu_llc_hits,mlu_llc_misses
+mlu,0,"vector_add(float*, float*, float*, int)[BLOCK]",207680,32,1,1,8,134483968,67108864,100.0,107504,99.98511904761905,0,,513,0
+mlu,0,"vector_add(float*, float*, float*, int)[BLOCK]",208480,32,1,1,8,134483968,67108864,100.0,107392,100.0,0,,513,0
+mlu,0,"vector_add(float*, float*, float*, int)[BLOCK]",206400,32,1,1,8,134483968,67108864,100.0,107392,100.0,0,,513,0
+mlu,0,"vector_add(float*, float*, float*, int)[BLOCK]",208040,32,1,1,8,134483968,67108864,100.0,107392,100.0,0,,513,0
+mlu,0,"vector_add(float*, float*, float*, int)[BLOCK]",207760,32,1,1,8,134483968,67108864,100.0,107392,100.0,0,,513,0
+mlu,0,"vector_add(float*, float*, float*, int)[BLOCK]",208920,32,1,1,8,134483968,67108864,100.0,107392,100.0,0,,513,0
+mlu,0,"vector_add(float*, float*, float*, int)[BLOCK]",207840,32,1,1,8,134483968,67108864,100.0,107392,100.0,0,,513,0
+mlu,0,"vector_add(float*, float*, float*, int)[BLOCK]",208840,32,1,1,8,134483968,67108864,100.0,107392,100.0,0,,513,0
+mlu,0,"vector_add(float*, float*, float*, int)[BLOCK]",207000,32,1,1,8,134483968,67108864,100.0,107392,100.0,0,,513,0
+mlu,0,"vector_add(float*, float*, float*, int)[BLOCK]",206720,32,1,1,8,134483968,67108864,100.0,107392,100.0,0,,513,0

@@ -1,0 +1,12 @@
+{"traceEvents":[
+{"ph": "X", "cat": "kernel", "name": "vector_add(float*, float*, float*, int)[BLOCK]", "pid": "MLU0 task[Async]", "dur": 4833.48, "args": {"dimx": 1, "dimy": 1, "dimz": 1, "kernel_type": "BLOCK", "visible_cluster": "8/8 (0xff)"}},
+{"ph": "X", "cat": "kernel", "name": "vector_add(float*, float*, float*, int)[BLOCK]", "pid": "MLU0 task[Async]", "dur": 4839.68, "args": {"dimx": 1, "dimy": 1, "dimz": 1, "kernel_type": "BLOCK", "visible_cluster": "8/8 (0xff)"}},
+{"ph": "X", "cat": "kernel", "name": "vector_add(float*, float*, float*, int)[BLOCK]", "pid": "MLU0 task[Async]", "dur": 4837.16, "args": {"dimx": 1, "dimy": 1, "dimz": 1, "kernel_type": "BLOCK", "visible_cluster": "8/8 (0xff)"}},
+{"ph": "X", "cat": "kernel", "name": "vector_add(float*, float*, float*, int)[BLOCK]", "pid": "MLU0 task[Async]", "dur": 4834.36, "args": {"dimx": 1, "dimy": 1, "dimz": 1, "kernel_type": "BLOCK", "visible_cluster": "8/8 (0xff)"}},
+{"ph": "X", "cat": "kernel", "name": "vector_add(float*, float*, float*, int)[BLOCK]", "pid": "MLU0 task[Async]", "dur": 4836.4, "args": {"dimx": 1, "dimy": 1, "dimz": 1, "kernel_type": "BLOCK", "visible_cluster": "8/8 (0xff)"}},
+{"ph": "X", "cat": "kernel", "name": "vector_add(float*, float*, float*, int)[BLOCK]", "pid": "MLU0 task[Async]", "dur": 4836.68, "args": {"dimx": 1, "dimy": 1, "dimz": 1, "kernel_type": "BLOCK", "visible_cluster": "8/8 (0xff)"}},
+{"ph": "X", "cat": "kernel", "name": "vector_add(float*, float*, float*, int)[BLOCK]", "pid": "MLU0 task[Async]", "dur": 4837.56, "args": {"dimx": 1, "dimy": 1, "dimz": 1, "kernel_type": "BLOCK", "visible_cluster": "8/8 (0xff)"}},
+{"ph": "X", "cat": "kernel", "name": "vector_add(float*, float*, float*, int)[BLOCK]", "pid": "MLU0 task[Async]", "dur": 4837.36, "args": {"dimx": 1, "dimy": 1, "dimz": 1, "kernel_type": "BLOCK", "visible_cluster": "8/8 (0xff)"}},
+{"ph": "X", "cat": "kernel", "name": "vector_add(float*, float*, float*, int)[BLOCK]", "pid": "MLU0 task[Async]", "dur": 4839.76, "args": {"dimx": 1, "dimy": 1, "dimz": 1, "kernel_type": "BLOCK", "visible_cluster": "8/8 (0xff)"}},
+{"ph": "X", "cat": "kernel", "name": "vector_add(float*, float*, float*, int)[BLOCK]", "pid": "MLU0 task[Async]", "dur": 4840.88, "args": {"dimx": 1, "dimy": 1, "dimz": 1, "kernel_type": "BLOCK", "visible_cluster": "8/8 (0xff)"}}
+]}
