@@ -166,3 +166,28 @@ test('MLU590 实测：任务扩展和 PMU 使用独立采集',()=>{
  assert.equal(tuned.m.mlu_alu_balance_pct.toFixed(3),'99.999');
  assert.equal(tuned.m.physical_gbs,undefined);
 });
+
+test('报告区分可比较指标与跨设备耗时，并保留两侧 P95',()=>{
+ const {comparison}=require('../src/report');
+ const load=(device,duration,stride)=>K.analyze(K.parse(JSON.stringify([
+   {platform:'mthreads',device,kernel:'x|y',duration_us:duration,stride_bytes:stride}
+ ])).rows);
+ const base=load(0,3,256), other=load(0,2,4);
+ const [same]=K.compare(base,other).map(comparison);
+ assert.deepEqual(same.metrics.stride_bytes,{base:256,other:4});
+ assert.deepEqual([same.base_p95_us,same.other_p95_us],[3,2]);
+ const [cross]=K.compare(base,load(1,2,4)).map(comparison);
+ assert.deepEqual(cross.metrics,{});
+ const md=K.markdown({...base,comparison:[same],comparisonFile:'tuned'},'run');
+ assert.match(md,/x&#124;y/);
+ assert.match(md,/访问步长\|B\|256\|4/);
+ assert.match(md,/3\.000 \/ 2\.000/);
+});
+test('汇总表只报告已有证据，缺少访存和并行数据时明确留空',()=>{
+ const profile=K.analyze(input('nsys_summary.csv').rows);
+ const md=K.markdown(profile,'summary');
+ assert.match(md,/缺少访存证据/);
+ assert.match(md,/缺少并行指标/);
+ assert.match(md,/\|foo\|4\|0\.0800\|80\.00%\|20\.000\|—\|/);
+ assert.doesNotMatch(md,/实际占用率/);
+});

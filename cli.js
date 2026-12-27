@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const K = require('./src/engine.js');
+const report = require('./src/report.js');
 
 function help() {
   console.log(`KernScope (Node.js 18+)
@@ -123,10 +124,7 @@ function main(args) {
   if (opts.vs) {
     const other = load(opts.vs, {platform: 'auto'});
     result.comparisonFile = path.basename(opts.vs);
-    result.comparison = K.compare(result, K.analyze(other.rows)).map(r => ({
-      kernel: r.name, base_us: r.left.avg, other_us: r.right.avg,
-      speedup: r.speedup, change_pct: r.delta, task_scaling_pct: r.task_scaling_pct
-    }));
+    result.comparison = K.compare(result, K.analyze(other.rows)).map(report.comparison);
   }
   printSummary(result, opts.top);
   if (opts.out) writeReports(opts.out, result, base.rows);

@@ -21,3 +21,4 @@ node_modules/
 /mlu/bench
 *.cnperf-rep
 .cnperf_lock_file
+/verification/

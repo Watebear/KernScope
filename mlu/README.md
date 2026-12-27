@@ -90,3 +90,22 @@ node cli.js run-4 --vs run-32
 node cli.js pmu-4
 node cli.js pmu-32
 ```
+
+## 多内核热点复核
+
+[torch_ops.py](torch_ops.py) 在 MLU 上创建 2048 × 2048 的 FP32 矩阵，执行三轮向量加法与矩阵乘，最后在主机逐元素检查结果。下面两条命令分别读取[逐次 PMU 记录](profiles/torch.csv)和[原生汇总](raw/torch/KernelStatistics.csv)。
+
+```bash
+node cli.js mlu/profiles/torch.csv
+node cli.js mlu/raw/torch/KernelStatistics.csv
+```
+
+|内核类型|调用次数|累计耗时 µs|占比|
+|---|---:|---:|---:|
+|矩阵乘|3|1,022.92|94.03%|
+|向量加法|3|53.60|4.93%|
+|填充|1|11.36|1.04%|
+
+[raw](raw) 中保留了 6 组 CNPerf 内核汇总，以及 3 组开启 PMU 的逐次时间线和硬件计数器明细。时间线只保留设备内核的名称、设备、耗时与启动参数。明细中的 TID 在每次采集内按出现顺序重编号，保留三张表的对应关系。主机名、进程参数和原始二进制报告不随样本分发。
+
+在仓库根目录使用 `python3 verify.py --out verification`，可重建 PMU 记录并按纳秒核对逐次耗时及各内核总时长。

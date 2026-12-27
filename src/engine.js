@@ -368,38 +368,6 @@ function compare(base,other) {
   return result;
 }
 function markdown(p,title) {
-  const escape=x=>String(x).replace(/[\n\r]/g,' ').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\|/g,'&#124;').replace(/([\\\x60*\[\]])/g,'\\$1');
-  const text=['# KernScope · '+escape(title),'',
-    '累计 '+fmt(p.us/1000)+' ms，'+p.list.length+' 个内核，'+p.calls+' 次调用。占比分母为内核累计耗时，包含并发重叠。',
-    '','|内核|平台 / 设备|次数|累计 ms|占比|平均 µs|诊断|','|---|---|---:|---:|---:|---:|---|'];
-  for(const g of p.list)text.push('|'+[escape(g.name),vendors[g.vendor]+' / '+escape(g.device),g.calls,fmt(g.us/1000,4),fmt(g.share)+'%',fmt(g.avg,3),g.findings[0].title].join('|')+'|');
-  if (p.comparison) {
-    text.push('', '## 对比 · ' + escape(p.comparisonFile), '');
-    if (!p.comparison.length) text.push('两组数据中没有可唯一匹配的同名内核。');
-    else {
-      text.push('|内核|基线均值 µs|对照均值 µs|耗时变化|加速比|', '|---|---:|---:|---:|---:|');
-      for (const r of p.comparison) {
-        text.push([ '', escape(r.kernel), fmt(r.base_us, 3), fmt(r.other_us, 3),
-          fmt(r.change_pct) + '%', fmt(r.speedup) + '×', '' ].join('|'));
-      }
-      for(const r of p.comparison.filter(r=>finite(r.task_scaling_pct))){
-        text.push('',escape(r.kernel)+' 的任务扩展效率为 '+fmt(r.task_scaling_pct)+'%（假设两次工作量相同）。');
-      }
-    }
-  }
-  for(const g of p.list){
-    text.push('','## '+escape(g.name)+' · '+escape(g.device),'');
-    if(g.source)text.push('位置 '+escape(g.source),'');
-    if (finite(g.p95)) text.push('P95 ' + fmt(g.p95, 3) + ' µs，变异系数 ' + fmt(g.cv * 100) + '%。', '');
-    if (g.roofline) {
-      const {limit, pct, side} = g.roofline;
-      text.push('Roofline 上限 ' + fmt(limit) + ' GFLOP/s，实测达到上限的 ' + fmt(pct) + '%（' +
-        (pct > 100 ? '请核对峰值和流量' : side) + '）。', '');
-    }
-    for(const f of g.findings)text.push('- **'+f.title+'**　'+f.why+' '+f.advice);
-    text.push('',Object.entries(g.m).map(([k,v])=>labels[k][0]+' '+fmt(v,3)+' '+labels[k][1]).join(' · '));
-    if(g.incomplete.length)text.push('部分调用缺失，已排除 '+g.incomplete.join(', '));
-  }
-  return text.concat(['','诊断为启发式线索，需复测。有效带宽来自算法逻辑字节，显存带宽来自物理流量或显式带宽数据。占用率与并行效率分别统计。']).join('\n');
+  return require('./report.js').markdown(p, title, {labels, vendors, fmt});
 }
 module.exports = {parse,parseCSV,analyze,attach,compare,roof,fmt,fields,labels,vendors,markdown,platform};
